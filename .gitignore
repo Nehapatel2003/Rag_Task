@@ -1,0 +1,25 @@
+.env
+node_module/
+node_module/
+backend/uploads/
+# Node modules
+node_modules/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Uploads
+
+
+# Logs
+*.log
+
+# Build folders
+dist/
+build/
+
+# System files
+.DS_Store
+Thumbs.db
