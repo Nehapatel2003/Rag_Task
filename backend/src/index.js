@@ -40,6 +40,9 @@ app.use("/", documentRouter);
 const queryRouter = require("./routes/queryRoutes");
 app.use("/", queryRouter);
 
+const conversationRouter = require("./routes/conversationRoutes");
+app.use("/",conversationRouter)
+
 app.listen(process.env.PORT,() =>{
     console.log("server is running on port",process.env.PORT)
 })

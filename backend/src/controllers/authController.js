@@ -75,30 +75,13 @@ const registerUserController = async (req, res) => {
 const loginUserController = async (req, res) => {
     try {
         const { email, password } = req.body;
-        if (!email || !password) {
-            return res.status(400).json({message: "Email and password are required"});
-        }
+        if (!email || !password) return res.status(400).json({message: "Email and password are required"});
         // Find user
         const user = await User.findOne({ email });
-
-        if (!user) {
-            return res.status(404).json({
-                message: "User not found"
-            });
-        }
-
+        if (!user) return res.status(404).json({message: "User not found"});
         // Compare password
-        const isPasswordCorrect = await bcrypt.compare(
-            password,
-            user.password
-        );
-
-        if (!isPasswordCorrect) {
-            return res.status(401).json({
-                message: "Invalid email or password"
-            });
-        }
-
+        const isPasswordCorrect = await bcrypt.compare(password,user.password);
+        if (!isPasswordCorrect)return res.status(401).json({message: "Invalid email or password"});
         // Generate access token
         const accessToken = jwt.sign(
             {
@@ -109,20 +92,15 @@ const loginUserController = async (req, res) => {
             process.env.JWT_KEY,
             { expiresIn: "15m" }
         );
-
         // Generate refresh token
         const refreshToken = jwt.sign(
-            {
-                userId: user._id
-            },
+            {userId: user._id},
             process.env.REFRESH_TOKEN_KEY,
             { expiresIn: "7d" }
         );
-
         // Save refresh token
         user.refreshToken = refreshToken;
         await user.save();
-
         // Set cookies
         res.cookie("token", accessToken, {
             httpOnly: true,
@@ -130,14 +108,12 @@ const loginUserController = async (req, res) => {
             sameSite: "lax",
             maxAge: 15 * 60 * 1000
         });
-
         res.cookie("refreshToken", refreshToken, {
             httpOnly: true,
             secure: false,
             sameSite: "lax",
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
-
         return res.status(200).json({
             message: "Login successful",
             user: {
@@ -162,11 +138,7 @@ const meController = async (req, res) => {
         const user = await User.findById(req.user.userId)
             .select("-password -refreshToken -resetPasswordToken -resetPasswordExpires");
 
-        if (!user) {
-            return res.status(404).json({
-                message: "User not found"
-            });
-        }
+        if (!user) return res.status(404).json({message: "User not found"});
 
         return res.status(200).json({
             message: "User fetched successfully",

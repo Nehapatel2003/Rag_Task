@@ -1,34 +1,99 @@
 const ragPipeline = require("../rag/ragPipeline");
 
+const Conversation = require("../models/conversationModel");
+const Message = require("../models/messageModel");
+
 const askQuestionController = async (req, res) => {
 
     try {
 
-        // Get question from frontend
-        const { question } = req.body;
+        const { question, conversationId } = req.body;
 
-        // Check question
-        if (!question) {
+        if (!question || !question.trim()) {
             return res.status(400).json({
                 message: "Please enter your question"
             });
         }
 
-        // Get organization ID from logged-in user
         const organizationId = req.user.organizationId;
+        const userId = req.user.userId;
 
-        // Run RAG pipeline
+        let conversation;
+
+        // Check existing conversation
+        if (conversationId) {
+
+            conversation = await Conversation.findOne({
+                _id: conversationId,
+                userId: userId,
+                organizationId: organizationId
+            });
+
+            if (!conversation) {
+                return res.status(404).json({
+                    message: "Conversation not found"
+                });
+            }
+
+        } else {
+
+            // Create new conversation
+            conversation = await Conversation.create({
+                userId: userId,
+                organizationId: organizationId,
+                title: question.substring(0, 40)
+            });
+
+        }
+
+        // Save user question
+        await Message.create({
+            conversationId: conversation._id,
+            role: "user",
+            content: question
+        });
+
+        // Start response timer
+        const startTime = Date.now();
+
+        // Run existing RAG pipeline
         const result = await ragPipeline(
             question,
             organizationId
         );
 
-        // Send answer to frontend
+        // Calculate response time
+        const responseTime = Date.now() - startTime;
+
+        // Save AI answer
+        const assistantMessage = await Message.create({
+            conversationId: conversation._id,
+            role: "assistant",
+            content: result.answer,
+            sources: result.sources || [],
+            responseTime: responseTime
+        });
+
+        // Update conversation time
+        conversation.updatedAt = new Date();
+        await conversation.save();
+
         return res.status(200).json({
+
             message: "Answer generated successfully",
+
+            conversationId: conversation._id,
+
             answer: result.answer,
+
             knowledgeBase: result.knowledgeBase,
-            sources: result.sources
+
+            sources: result.sources,
+
+            responseTime: responseTime,
+
+            messageId: assistantMessage._id
+
         });
 
     } catch (error) {
@@ -41,6 +106,7 @@ const askQuestionController = async (req, res) => {
         });
 
     }
+
 };
 
 module.exports = { askQuestionController };
